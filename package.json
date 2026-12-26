@@ -23,7 +23,8 @@
     "verify": "npm run lint && npm run build && npm test",
     "audit": "npm audit --workspaces --include-workspace-root --audit-level=low",
     "audit:production": "npm audit --workspaces --include-workspace-root --omit=dev --audit-level=low",
-    "artifact:build": "python3 -B scripts/runtime-artifact.py"
+    "artifact:build": "bash scripts/package.sh",
+    "artifact:accept": "python3 -B scripts/accept-runtime.py"
   },
   "workspaces": [
     "front-end",

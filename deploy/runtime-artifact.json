@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "application": "powellsartforhumans.net",
+  "repository": "anderson-webops/powellsartforhumans.net",
+  "runtime": {
+    "os": "linux",
+    "arch": "arm64",
+    "libc": "glibc",
+    "node": "26.13.1",
+    "npmBuildOnly": "12.2.3"
+  },
+  "entrypoints": ["back-end/dist/server.js"],
+  "required": [
+    "package.json", "package-lock.json", "front-end/package.json", "back-end/package.json",
+    "back-end/dist/server.js", "back-end/dist/app.js", "back-end/dist/auth.js",
+    "back-end/dist/page.js", "back-end/dist/site.json", "back-end/dist/library.js",
+    "front-end/dist/index.html", "front-end/dist/404.html", "front-end/dist/admin/index.html",
+    "front-end/dist/robots.txt", "front-end/dist/sitemap.xml",
+    "front-end/dist/deployment.json", "front-end/dist/release.json",
+    "front-end/dist/assets/studio.webp", "front-end/dist/assets/studio-small.webp",
+    "front-end/dist/assets/flower.svg", "front-end/dist/assets/sun.svg", "front-end/dist/assets/frame.svg",
+    "front-end/dist/assets/envelope.svg", "front-end/dist/assets/underline.svg", "front-end/dist/assets/wave.svg",
+    "front-end/dist/assets/site.css", "front-end/dist/assets/fonts/dm-sans.woff2",
+    "front-end/dist/assets/fonts/dm-serif-display.woff2", "front-end/dist/assets/fonts/dm-serif-display-italic.ttf",
+    "front-end/dist/assets/fonts/OFL-DM-Sans.txt", "front-end/dist/assets/fonts/OFL-DM-Serif-Display.txt",
+    "node_modules/express/package.json", "node_modules/express/index.js",
+    "node_modules/sharp/package.json", "node_modules/sharp/dist/index.mjs", "node_modules/sharp/dist/index.cjs"
+  ],
+  "nativeBindings": [
+    "node_modules/@img/sharp-linux-arm64/lib/sharp-linux-arm64-0.35.5.node",
+    "node_modules/@img/sharp-libvips-linux-arm64/lib/libvips-cpp.so.8.18.7"
+  ],
+  "dependencyRoots": ["back-end"],
+  "modulesOutsideBuildDirectories": [],
+  "generatedClients": [],
+  "staticAssets": ["front-end/dist/assets"],
+  "deployment": {
+    "contractVersion": 1,
+    "applicationId": "powellsartforhumans.net",
+    "requiredAdapterCapabilities": [
+      "verify-source-and-sha256", "verify-runtime-tree-after-copy",
+      "systemd-loopback-node", "external-private-sqlite", "atomic-release-rollback"
+    ],
+    "environment": ["NODE_ENV", "GALLERY_DATA_DIR", "GALLERY_PASSWORD_HASH", "PORT"],
+    "hostHeader": "powellsartforhumans.net",
+    "bind": "127.0.0.1",
+    "topology": "One Node process behind HTTPS with the original Host and Origin. Proxy all paths to the service.",
+    "minimumRequestBodyBytes": 17825792,
+    "liveness": { "path": "/healthz", "status": 200, "ok": true },
+    "readiness": { "path": "/readyz", "status": 200, "ok": true, "match": ["application", "version", "commit"] },
+    "writableState": [
+      { "environment": "GALLERY_DATA_DIR", "access": "exclusive service owner, mode 0700, outside all releases", "file": "gallery.sqlite" }
+    ],
+    "migration": {
+      "engine": "node:sqlite",
+      "initialSchema": 1,
+      "supportedSchemas": [1],
+      "prerequisites": "Empty private directory on first activation or verified schema 1 with a consistent backup. Preserve images and metadata together.",
+      "rollback": "Repeat activation and rollback on schema 1 keep the same database. Verify the retained artifact and schema before promotion. On first activation retain the prior edge state."
+    },
+    "failureOutcomes": ["temporary-transport", "unsupported-host", "invalid-artifact", "failed-activation"]
+  }
+}
