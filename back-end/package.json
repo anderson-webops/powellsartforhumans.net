@@ -1,0 +1,19 @@
+{
+  "name": "back-end",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=26.13.1 <27",
+    "npm": ">=12.2.3 <13"
+  },
+  "packageManager": "npm@12.2.3",
+  "main": "dist/server.js",
+  "scripts": {
+    "start": "node dist/server.js"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "sharp": "^0.35.5"
+  }
+}

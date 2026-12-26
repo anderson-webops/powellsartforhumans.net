@@ -10,3 +10,10 @@ coverage/
 /generated_images/
 /.ai-work/
 /.site-git/
+/back-end/dist/
+/.local-data/
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+/output/

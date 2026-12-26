@@ -1,0 +1,41 @@
+{
+  "name": "powellsartforhumans-net",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Powell’s Art for Humans. Teaching site and artist-managed gallery.",
+  "engines": {
+    "node": ">=26.13.1 <27",
+    "npm": ">=12.2.3 <13"
+  },
+  "packageManager": "npm@12.2.3",
+  "scripts": {
+    "dev": "npm run build && node back-end/dist/server.js --dev",
+    "server": "node back-end/dist/server.js",
+    "password": "node scripts/password.mjs",
+    "start": "node back-end/dist/server.js",
+    "serve": "npm run dev",
+    "preview": "node back-end/dist/server.js --dev",
+    "build": "npm run build -w front-end && node scripts/build.mjs",
+    "lint": "node scripts/check.mjs",
+    "test": "node --test test/*.test.mjs",
+    "test:e2e": "node scripts/browser.mjs",
+    "verify": "npm run lint && npm run build && npm test",
+    "audit": "npm audit --workspaces --include-workspace-root --audit-level=low",
+    "audit:production": "npm audit --workspaces --include-workspace-root --omit=dev --audit-level=low",
+    "artifact:build": "python3 -B scripts/runtime-artifact.py"
+  },
+  "workspaces": [
+    "front-end",
+    "back-end"
+  ],
+  "allowScripts": {
+    "fsevents@2.3.3": true,
+    "esbuild@0.28.2": true,
+    "sharp@0.35.5": true
+  },
+  "devDependencies": {
+    "axe-core": "^4.14.1",
+    "playwright": "^1.65.1"
+  }
+}
