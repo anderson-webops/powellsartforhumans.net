@@ -45,7 +45,6 @@ async function proxy(route, port) {
     local.end(source.postDataBuffer());
   });
   await route.fulfill(response);
-  return response.status;
 }
 
 let browser;
@@ -62,13 +61,9 @@ try {
       if (req.url() === collector) {
         const headers = await req.allHeaders();
         const observation = { origin: headers.origin, referrer: headers.referer, cookie: headers.cookie, body: req.postDataJSON() };
-        if (analyticsPort) {
-          observation.status = await proxy(route, analyticsPort);
-        } else {
-          await route.fulfill({ status: 204, headers: { "access-control-allow-origin": origin } });
-          observation.status = 204;
-        }
         samples.push(observation);
+        if (analyticsPort) await proxy(route, analyticsPort);
+        else await route.fulfill({ status: 204, headers: { "access-control-allow-origin": origin } });
         return;
       }
       problems.push("Unexpected external request to " + new URL(req.url()).origin);
@@ -106,7 +101,15 @@ try {
     console.log(name, width, JSON.stringify(report));
   }
   const button = (name, tab = admin) => tab.getByRole("button", { name, exact: true });
-  await page.goto(origin + "/?private=test#top");
+  async function visit(load) {
+    const count = samples.length;
+    const received = page.waitForResponse(response =>
+      response.url() === collector && response.request().method() === "POST", { timeout: 20000 });
+    const [, response] = await Promise.all([load(), received]);
+    assert.ok(response.ok(), "Expected the collector to accept the pageview");
+    assert.equal(samples.length, count + 1, "Expected one pageview per visit");
+  }
+  await visit(() => page.goto(origin + "/?private=test#top"));
   assert.equal(await page.locator(".gallery").count(), 0);
   for (const width of [1440, 768, 390, 320]) await check(page, "home", width, width !== 768);
   await page.locator('[data-topic="group"]').click();
@@ -127,7 +130,6 @@ try {
   assert.equal(first.cookie, undefined);
   assert.equal(first.referrer, undefined);
   assert.equal(first.origin, origin);
-  assert.ok(first.status >= 200 && first.status < 300, "Collector returned " + first.status);
   await admin.goto(origin + "/admin/");
   await admin.getByLabel("Password").waitFor();
   await check(admin, "signin", 320);
@@ -163,7 +165,7 @@ try {
     const publish = button("Publish");
     assert.equal(await publish.isDisabled(), true);
     if (i === 0) {
-      await page.reload();
+      await visit(() => page.reload());
       assert.equal(await page.locator(".gallery").count(), 0);
       await check(admin, "review", 390);
       await admin.reload();
@@ -179,7 +181,7 @@ try {
   }
   await check(admin, "library", 390);
   await check(admin, "library", 1440);
-  await page.goto(origin);
+  await visit(() => page.goto(origin));
   assert.equal(await page.locator("#artwork .gallery a").count(), 2);
   assert.equal(await page.locator("#about .gallery a").count(), 1);
   await check(page, "collections", 1440);
@@ -220,7 +222,6 @@ try {
     await tab.close();
   }
   assert.equal(samples.length, beforeLogout);
-  assert.ok(samples.every(item => item.status >= 200 && item.status < 300));
   assert.deepEqual(problems, []);
   console.log("Browser checks passed with", samples.length, analyticsPort ? "loopback events" : "intercepted events");
 } finally {
