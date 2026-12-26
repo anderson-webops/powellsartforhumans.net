@@ -9,7 +9,7 @@ export function createApp({ origin, hash, directory, development = false }) {
   const dist = resolve(import.meta.dirname, "../../front-end/dist");
   const read = file => readFileSync(join(dist, file), "utf8");
   const home = read("index.html");
-  const contact = JSON.parse(readFileSync(join(dist, "../../back-end/dist/site.json"), "utf8"));
+  const contact = JSON.parse(readFileSync(join(import.meta.dirname, "site.json"), "utf8"));
   const release = JSON.parse(read("deployment.json"));
   const admin = read("admin/index.html");
   const missing = read("404.html");

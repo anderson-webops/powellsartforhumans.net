@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { lstatSync, mkdirSync, realpathSync, statfsSync } from "node:fs";
+import { chmodSync, lstatSync, mkdirSync, realpathSync, statfsSync } from "node:fs";
 import { isAbsolute, join, resolve, sep } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import sharp from "sharp";
@@ -101,9 +101,18 @@ function privateDirectory(path, production) {
 export class Library {
   constructor(path, production = true) {
     this.directory = privateDirectory(path, production);
-    const db = this.db = new DatabaseSync(join(this.directory, "gallery.sqlite"), {
+    this.file = join(this.directory, "gallery.sqlite");
+    for (const suffix of ["", "-journal", "-wal", "-shm"]) {
+      const stat = lstatSync(this.file + suffix, { throwIfNoEntry: false });
+      if (stat && (!stat.isFile() || stat.nlink !== 1 || stat.uid !== process.getuid())) {
+        throw new Error("Gallery storage requires private, regular files.");
+      }
+    }
+    const db = this.db = new DatabaseSync(this.file, {
       enableDoubleQuotedStringLiterals: false, allowExtension: false
     });
+    chmodSync(this.file, 0o600);
+    this.identity = lstatSync(this.file, { bigint: true });
     const version = db.prepare("PRAGMA user_version").get().user_version;
     if (version !== 0 && version !== 1) {
       db.close();
@@ -122,7 +131,9 @@ export class Library {
 
   ready() {
     const disk = statfsSync(this.directory);
-    return disk.bavail * disk.bsize >= reserve && this.db.prepare("SELECT 1 FROM works LIMIT 1").all().length <= 1;
+    const stat = lstatSync(this.file, { bigint: true });
+    return this.db.isOpen && stat.dev === this.identity.dev && stat.ino === this.identity.ino &&
+      disk.bavail * disk.bsize >= reserve && this.db.prepare("SELECT count(*) AS count FROM works").get().count <= maxEntries;
   }
 
   list(privateAccess = false) {
@@ -179,5 +190,5 @@ export class Library {
     return row;
   }
 
-  close() { this.db.close(); }
+  close() { if (this.db.isOpen) this.db.close(); }
 }
