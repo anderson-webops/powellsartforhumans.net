@@ -1,0 +1,12 @@
+# Local development and generated output
+.DS_Store
+node_modules/
+front-end/dist/
+build/
+coverage/
+*.log
+.env
+.env.*
+/generated_images/
+/.ai-work/
+/.site-git/
