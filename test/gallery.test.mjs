@@ -200,6 +200,19 @@ test("password verification stays serialized across clients", async t => {
   await app.login("198.51.100.20");
 });
 
+test("only the immediate loopback proxy can supply client identity", async t => {
+  const app = await fixture(t);
+  for (const client of ["127.0.0.2", "::1", "::ffff:127.0.0.1"]) {
+    const result = await app.call("/api/admin/login", {
+      method: "POST", data: { password }, client,
+      headers: { "X-Forwarded-For": "198.51.100.7" }
+    });
+    assert.equal(result.status, 503);
+    assert.equal(result.headers["set-cookie"], undefined);
+  }
+  await app.login();
+});
+
 test("a full client history still admits a fresh legitimate client", async t => {
   const app = await fixture(t);
   for (let index = 0; index < 1100; index++) {

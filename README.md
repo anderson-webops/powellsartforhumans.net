@@ -38,7 +38,7 @@ The public email and optional relay name are in `front-end/src/content/site.json
 
 Production uses one loopback Node service. Its environment supplies `PORT`, `NODE_ENV=production`, `GALLERY_PASSWORD_HASH` and `GALLERY_DATA_DIR`. Keep state outside the release tree in an owner-only directory. Serve every path through the application, including the dynamic home page and the media routes. The runtime contract is in [deploy/runtime-artifact.json](deploy/runtime-artifact.json).
 
-Login throttling uses the client address forwarded by the loopback proxy. The proxy must replace `X-Forwarded-For` with the verified connecting address or append that address after caller-supplied values. Production login rejects a missing, invalid or loopback client address. Each IPv4 address or IPv6 /64 has its own eight-attempt, 15-minute window. Clients sharing that address range share the window. One password verification runs at a time, and client history is bounded to 1,024 records. Development uses the socket address and ignores forwarding headers.
+Login throttling uses the client address forwarded by the immediate loopback proxy. Only that socket hop is trusted. The proxy must replace `X-Forwarded-For` with the verified connecting address or append that address after caller-supplied values. Production login rejects a missing, invalid or loopback client address. Each IPv4 address or IPv6 /64 has its own eight-attempt, 15-minute window. Clients sharing that address range share the window. One password verification runs at a time, and client history is bounded to 1,024 records. Development uses the socket address and ignores forwarding headers.
 
 ## Checks and release
 

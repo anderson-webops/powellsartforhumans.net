@@ -49,6 +49,7 @@
     "clientAddress": {
       "header": "X-Forwarded-For",
       "trustedProxies": "loopback",
+      "trustedHops": 1,
       "requirement": "The loopback proxy replaces the header with the verified connecting client address, or appends that address after all caller-supplied values. Preserve IPv4 and IPv6 client addresses.",
       "ipv6RateLimitPrefix": 64
     },

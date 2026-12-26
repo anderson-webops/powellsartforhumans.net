@@ -1,9 +1,14 @@
 import { readFileSync } from "node:fs";
+import { BlockList } from "node:net";
 import { join, resolve } from "node:path";
 import express from "express";
 import { createAuth } from "./auth.js";
 import { GalleryError, Library, maxBytes, prepareUpload } from "./library.js";
 import { renderHome } from "./page.js";
+
+const proxyAddresses = new BlockList();
+proxyAddresses.addSubnet("127.0.0.0", 8, "ipv4");
+proxyAddresses.addAddress("::1", "ipv6");
 
 export function createApp({ origin, hash, directory, development = false }) {
   const dist = resolve(import.meta.dirname, "../../front-end/dist");
@@ -24,7 +29,8 @@ export function createApp({ origin, hash, directory, development = false }) {
   app.disable("etag");
   app.enable("case sensitive routing");
   app.set("query parser", "simple");
-  app.set("trust proxy", development ? false : "loopback");
+  app.set("trust proxy", development ? false : (address, hop) => hop === 0 &&
+    typeof address === "string" && proxyAddresses.check(address, address.includes(":") ? "ipv6" : "ipv4"));
   app.use((req, res, next) => {
     const restricted = req.path.startsWith("/admin") || req.path.startsWith("/api/");
     const connect = restricted ? "" : " https://analytics.powellsartforhumans.net";
