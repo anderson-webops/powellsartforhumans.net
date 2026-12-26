@@ -34,8 +34,9 @@ child.stderr.on("data", data => { errors += data; });
 const exit = once(child, "exit");
 const watchdog = setTimeout(() => child.kill("SIGKILL"), 30000);
 const cookie = {};
-async function call(path, expected, method = "GET", data) {
-  const headers = { Host: host, Origin: "https://" + host, ...cookie };
+async function call(path, expected, method = "GET", data, proxyHeaders = {}) {
+  const headers = { Host: host, Origin: "https://" + host,
+    "X-Forwarded-For": "192.0.2.20", ...cookie, ...proxyHeaders };
   let body;
   if (data instanceof FormData) {
     const response = new Response(data);
@@ -85,6 +86,12 @@ try {
     await call("/api/admin/works", 401);
     const home = (await call("/", 200)).text;
     assert.match(home, /Orem Rehab/);
+    for (let attempt = 0; attempt < 8; attempt++) {
+      await call("/api/admin/login", 401, "POST", { password: "wrong" }, {
+        "X-Forwarded-For": "198.51.100." + (attempt + 1) + ", 192.0.2.10"
+      });
+    }
+    await call("/api/admin/login", 429, "POST", { password }, { "X-Forwarded-For": "192.0.2.10" });
     const login = await call("/api/admin/login", 200, "POST", { password });
     cookie.Cookie = login.headers["set-cookie"][0].split(";")[0];
     cookie["X-Gallery-Token"] = login.json().csrf;

@@ -68,7 +68,7 @@ with tempfile.TemporaryDirectory() as temp:
 
     first = deploy("initial")
     exercise(first, "first")
-    # This is the first release. Reinstall the identical archive into new slots.
+    # Reinstall the exact retained archive into independent slots.
     for mode in ("upgrade", "repeat"):
         candidate = deploy(mode)
         exercise(candidate, mode)
@@ -89,7 +89,7 @@ with tempfile.TemporaryDirectory() as temp:
 receipt = {"version": 1, "commit": commit, "application": artifact.SITE, "runtime": runtime,
            "archiveSha256": provenance["sha256"], "manifestSha256": provenance["manifestSha256"],
            "contractSha256": provenance["contractSha256"], "provenanceSha256": artifact.sha(output / "provenance.json"),
-           "checks": ["unpacked-tree", "staged-copy", "initial-setup", "upload-publish",
+           "checks": ["unpacked-tree", "staged-copy", "initial-setup", "upload-publish", "independent-client-login",
                       "same-version-upgrade", "repeat", "lost-database", "missing-module",
                       "corrupt-static-asset", "retained-archive-recovery", "graceful-stop"],
            "productionActivated": False}

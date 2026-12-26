@@ -39,12 +39,19 @@
     "applicationId": "powellsartforhumans.net",
     "requiredAdapterCapabilities": [
       "verify-source-and-sha256", "verify-runtime-tree-after-copy",
-      "systemd-loopback-node", "external-private-sqlite", "atomic-release-rollback"
+      "systemd-loopback-node", "external-private-sqlite", "atomic-release-rollback",
+      "loopback-forwarded-client-address-v1"
     ],
     "environment": ["NODE_ENV", "GALLERY_DATA_DIR", "GALLERY_PASSWORD_HASH", "PORT"],
     "hostHeader": "powellsartforhumans.net",
     "bind": "127.0.0.1",
     "topology": "One Node process behind HTTPS with the original Host and Origin. Proxy all paths to the service.",
+    "clientAddress": {
+      "header": "X-Forwarded-For",
+      "trustedProxies": "loopback",
+      "requirement": "The loopback proxy replaces the header with the verified connecting client address, or appends that address after all caller-supplied values. Preserve IPv4 and IPv6 client addresses.",
+      "ipv6RateLimitPrefix": 64
+    },
     "minimumRequestBodyBytes": 17825792,
     "liveness": { "path": "/healthz", "status": 200, "ok": true },
     "readiness": { "path": "/readyz", "status": 200, "ok": true, "match": ["application", "version", "commit"] },

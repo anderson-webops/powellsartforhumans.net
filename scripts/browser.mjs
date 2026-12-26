@@ -28,7 +28,8 @@ const require = createRequire(import.meta.url);
 async function proxy(route, port) {
   const source = route.request();
   const url = new URL(source.url());
-  const headers = { ...await source.allHeaders(), host: url.host, "accept-encoding": "identity" };
+  const headers = { ...await source.allHeaders(), host: url.host, "accept-encoding": "identity",
+    "x-forwarded-for": "192.0.2.20" };
   const response = await new Promise((resolve, reject) => {
     const local = request({ host: "127.0.0.1", port, path: url.pathname + url.search,
       method: source.method(), headers }, message => {

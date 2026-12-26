@@ -26,16 +26,17 @@ function postImage(photo = picture, type = "image/jpeg", fields = details) {
   return form;
 }
 
-async function fixture(t) {
+async function fixture(t, development = false) {
   const built = await fixtureFiles();
   const { directory } = built;
   t.after(built.dispose);
   const instance = { cookie: "", csrf: "" };
+  const websiteOrigin = development ? "http://127.0.0.1" : origin;
   let endpoint;
   let server;
   let library;
   async function start() {
-    const created = built.createApp({ directory, origin, hash, development: false });
+    const created = built.createApp({ directory, origin: websiteOrigin, hash, development });
     library = created.library;
     await new Promise(done => { server = created.app.listen(0, "127.0.0.1", done); });
     endpoint = "http://127.0.0.1:" + server.address().port;
@@ -49,8 +50,11 @@ async function fixture(t) {
   instance.restart = async () => { await stop(); await start(); };
   instance.closeDatabase = () => library.close();
   instance.directory = directory;
-  instance.call = async function (path, { method = "GET", data, headers = {}, anonymous = false } = {}) {
-    const all = { Host: host, Origin: origin, ...(!anonymous && { Cookie: instance.cookie, "X-Gallery-Token": instance.csrf }), ...headers };
+  instance.call = async function (path, { method = "GET", data, headers = {}, anonymous = false, client = "192.0.2.10" } = {}) {
+    const all = { Host: new URL(websiteOrigin).host, Origin: websiteOrigin,
+      ...(!anonymous && { Cookie: instance.cookie, "X-Gallery-Token": instance.csrf }), ...headers };
+    // Model the trusted proxy appending the connecting client after caller-supplied values.
+    if (client) all["X-Forwarded-For"] = [headers["X-Forwarded-For"], client].filter(Boolean).join(", ");
     let body;
     if (data instanceof FormData) {
       const response = new Response(data);
@@ -77,11 +81,12 @@ async function fixture(t) {
   instance.change = (work, action, fields = {}) => instance.call("/api/admin/works/" + work.id, {
     method: "PATCH", data: { ...details, revision: work.revision, action, ...fields }
   });
-  instance.login = async () => {
-    const login = await instance.post("login", { password });
+  instance.login = async (client = "192.0.2.10") => {
+    const login = await instance.call("/api/admin/login", { method: "POST", data: { password }, client });
     assert.equal(login.status, 200);
     const cookie = login.headers["set-cookie"][0];
-    for (const item of ["__Host-gallery=", "Secure", "HttpOnly", "SameSite=Strict", "Path=/"]) assert.ok(cookie.includes(item));
+    for (const item of [development ? "gallery-local=" : "__Host-gallery=", "HttpOnly", "SameSite=Strict", "Path=/"]) assert.ok(cookie.includes(item));
+    if (!development) assert.ok(cookie.includes("Secure"));
     instance.cookie = cookie.split(";")[0];
     instance.csrf = login.json().csrf;
     assert.ok(instance.csrf);
@@ -129,6 +134,79 @@ test("private library, origin and token checks, forced logout and login throttli
   assert.equal((await app.call("/api/admin/works")).status, 401);
   for (let attempt = 0; attempt < 8; attempt++) assert.equal((await app.post("login", { password: "wrong" })).status, 401);
   assert.equal((await app.post("login", { password })).status, 429);
+});
+
+test("anonymous failures leave an independent client able to sign in", async t => {
+  const app = await fixture(t);
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const result = await app.call("/api/admin/login", {
+      method: "POST", data: { password: "wrong" }, client: "192.0.2.10",
+      headers: { "X-Forwarded-For": "198.51.100." + (attempt + 1), "X-Real-IP": "203.0.113." + (attempt + 1) }
+    });
+    assert.equal(result.status, 401);
+  }
+  const blocked = await app.post("login", { password });
+  assert.equal(blocked.status, 429);
+  assert.ok(Number(blocked.headers["retry-after"]) > 890);
+  await app.login("198.51.100.20");
+  assert.equal((await app.call("/api/admin/works")).status, 200);
+  assert.equal((await app.post("login", { password })).status, 429);
+  assert.equal((await app.call("/")).status, 200);
+});
+
+test("address aliases and IPv6 rotation share their client's login limit", async t => {
+  const app = await fixture(t);
+  for (const client of ["192.0.2.10", "::ffff:192.0.2.10", "0:0:0:0:0:ffff:c000:20a", "192.0.2.10",
+    "::ffff:c000:20a", "192.0.2.10", "::ffff:192.0.2.10", "192.0.2.10"]) {
+    assert.equal((await app.call("/api/admin/login", { method: "POST", data: { password: "wrong" }, client })).status, 401);
+  }
+  assert.equal((await app.post("login", { password })).status, 429);
+  for (let index = 1; index <= 8; index++) {
+    const client = "2001:0db8:0010:0020:0:0:0:" + index;
+    assert.equal((await app.call("/api/admin/login", { method: "POST", data: { password: "wrong" }, client })).status, 401);
+  }
+  assert.equal((await app.call("/api/admin/login", {
+    method: "POST", data: { password }, client: "2001:db8:10:20::99"
+  })).status, 429);
+  await app.login("2001:db8:10:21::1");
+});
+
+test("production login requires a usable forwarded client and development ignores forwarding", async t => {
+  const production = await fixture(t);
+  for (const client of [null, "unknown", "127.0.0.2", "::1", "::", "0.0.0.0", "::ffff:127.0.0.1",
+    "::ffff:0.0.0.0", "[2001:db8::1]", "192.0.2.1:80"]) {
+    const result = await production.call("/api/admin/login", { method: "POST", data: { password }, client });
+    assert.equal(result.status, 503);
+    assert.equal(result.headers["set-cookie"], undefined);
+  }
+  await production.login();
+  const development = await fixture(t, true);
+  for (let attempt = 1; attempt <= 8; attempt++) {
+    assert.equal((await development.call("/api/admin/login", {
+      method: "POST", data: { password: "wrong" }, client: "192.0.2." + attempt
+    })).status, 401);
+  }
+  assert.equal((await development.post("login", { password })).status, 429);
+});
+
+test("password verification stays serialized across clients", async t => {
+  const app = await fixture(t);
+  const results = await Promise.all(Array.from({ length: 4 }, (_, index) => app.call("/api/admin/login", {
+    method: "POST", data: { password: "wrong-but-valid-length" }, client: "192.0.2." + (index + 1)
+  })));
+  assert.equal(results.filter(result => result.status === 401).length, 1);
+  assert.equal(results.filter(result => result.status === 429).length, 3);
+  for (const result of results.filter(result => result.status === 429)) assert.equal(result.headers["retry-after"], "2");
+  await app.login("198.51.100.20");
+});
+
+test("a full client history still admits a fresh legitimate client", async t => {
+  const app = await fixture(t);
+  for (let index = 0; index < 1100; index++) {
+    const client = "198.18." + Math.floor(index / 256) + "." + (index % 256);
+    assert.equal((await app.call("/api/admin/login", { method: "POST", data: { password: "wrong" }, client })).status, 401);
+  }
+  await app.login("198.51.100.20");
 });
 
 test("draft and approval survive restarts, publication is revocable and revision-safe", async t => {

@@ -24,6 +24,7 @@ export function createApp({ origin, hash, directory, development = false }) {
   app.disable("etag");
   app.enable("case sensitive routing");
   app.set("query parser", "simple");
+  app.set("trust proxy", development ? false : "loopback");
   app.use((req, res, next) => {
     const restricted = req.path.startsWith("/admin") || req.path.startsWith("/api/");
     const connect = restricted ? "" : " https://analytics.powellsartforhumans.net";
