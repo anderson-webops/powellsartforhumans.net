@@ -13,7 +13,7 @@
   "required": [
     "package.json", "package-lock.json", "front-end/package.json", "back-end/package.json",
     "back-end/dist/server.js", "back-end/dist/app.js", "back-end/dist/auth.js",
-    "back-end/dist/page.js", "back-end/dist/site.json", "back-end/dist/library.js",
+    "back-end/dist/page.js", "back-end/dist/contact.js", "back-end/dist/library.js",
     "front-end/dist/index.html", "front-end/dist/404.html", "front-end/dist/admin/index.html",
     "front-end/dist/robots.txt", "front-end/dist/sitemap.xml",
     "front-end/dist/deployment.json", "front-end/dist/release.json",
@@ -23,6 +23,7 @@
     "front-end/dist/assets/site.css", "front-end/dist/assets/fonts/dm-sans.woff2",
     "front-end/dist/assets/fonts/dm-serif-display.woff2", "front-end/dist/assets/fonts/dm-serif-display-italic.ttf",
     "front-end/dist/assets/fonts/OFL-DM-Sans.txt", "front-end/dist/assets/fonts/OFL-DM-Serif-Display.txt",
+    "node_modules/nodemailer/package.json", "node_modules/nodemailer/dist/esm/nodemailer.js",
     "node_modules/express/package.json", "node_modules/express/index.js",
     "node_modules/sharp/package.json", "node_modules/sharp/dist/index.mjs", "node_modules/sharp/dist/index.cjs"
   ],
@@ -42,7 +43,8 @@
       "systemd-loopback-node", "external-private-sqlite", "atomic-release-rollback",
       "loopback-forwarded-client-address-v1"
     ],
-    "environment": ["NODE_ENV", "GALLERY_DATA_DIR", "GALLERY_PASSWORD_HASH", "PORT"],
+    "environment": ["NODE_ENV", "GALLERY_DATA_DIR", "GALLERY_PASSWORD_HASH", "PORT",
+      "CONTACT_TO_EMAIL", "CONTACT_FROM_EMAIL", "CONTACT_SMTP_HOST", "CONTACT_SMTP_PORT", "CONTACT_SMTP_USER", "CONTACT_SMTP_PASS"],
     "hostHeader": "powellsartforhumans.net",
     "bind": "127.0.0.1",
     "topology": "One Node process behind HTTPS with the original Host and Origin. Proxy all paths to the service.",

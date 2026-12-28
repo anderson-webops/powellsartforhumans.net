@@ -10,7 +10,7 @@ const windowMs = 15 * 60 * 1000;
 const maxClients = 1024;
 const random = () => randomBytes(32).toString("base64url");
 
-function clientKey(request, development) {
+export function clientKey(request, development) {
   const unavailable = () => { throw new GalleryError(503, "Sign-in is temporarily unavailable."); };
   let address = request.ip;
   const family = isIP(address ?? "");

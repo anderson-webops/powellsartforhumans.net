@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="same-origin">
   <title>Powell’s Art for Humans | Art classes with Kom Powell</title>
   <meta name="description" content="Ask Kom Powell about art clubs and group classes for nursing care, day programs and childcare, or private art lessons for people of all ages and abilities.">
   <meta name="theme-color" content="#fdf9f1">
@@ -35,7 +36,7 @@
       <div class="intro">
         <h1 id="title">Art classes<br>for <em class="marked">humans.</em></h1>
         <p>I’m Kom Powell. Ask me about art clubs, group classes and private lessons for people of all ages.</p>
-        <a class="primary" data-topic="availability" href="{{availability}}">Ask about availability <span aria-hidden="true">↗</span></a>
+        <a class="primary" data-topic="availability" href="#contact">Ask about availability <span aria-hidden="true">↗</span></a>
       </div>
       <img class="studio" src="/assets/studio.webp" width="1351" height="1164" alt=""
         srcset="/assets/studio-small.webp 760w, /assets/studio.webp 1351w" sizes="(max-width: 700px) 95vw, (max-width: 1340px) 65vw, 826px"
@@ -49,7 +50,7 @@
           <div>
             <h3>Group classes &amp; art clubs</h3>
             <p>Planning an art activity for a nursing care facility, day program or childcare center? Tell me about your group and what you’d like to try.</p>
-            <a class="action" data-topic="group" href="{{group}}">Ask about group classes <span aria-hidden="true">→</span></a>
+            <a class="action" data-topic="group" href="#contact">Ask about group classes <span aria-hidden="true">→</span></a>
           </div>
         </div>
         <div class="choice">
@@ -57,7 +58,7 @@
           <div>
             <h3>Private lessons</h3>
             <p>What would you like to make? Tell me about a skill you’d like to practice or a project you have in mind for a one-on-one lesson.</p>
-            <a class="action" data-topic="lesson" href="{{lesson}}">Ask about private lessons <span aria-hidden="true">→</span></a>
+            <a class="action" data-topic="lesson" href="#contact">Ask about private lessons <span aria-hidden="true">→</span></a>
           </div>
         </div>
       </div>
@@ -73,19 +74,34 @@
       <div class="row">
         <h2 id="artwork-heading"><span class="rays" aria-hidden="true"></span>Kom’s artwork</h2>
         <div>
-          <a class="action" data-topic="portfolio" href="{{portfolio}}">{{portfolioText}} <span aria-hidden="true">→</span></a>
+          <a class="action" data-topic="portfolio" href="#contact">{{portfolioText}} <span aria-hidden="true">→</span></a>
         </div>
       </div>
       {{artGallery}}
     </section>
     <section class="wrap row" id="contact" aria-labelledby="contact-heading">
-      <h2 id="contact-heading"><img src="/assets/envelope.svg" alt="" width="79" height="74">Get in touch</h2>
       <div>
-        <p>{{contactText}}</p>
-        <a class="action" href="{{general}}" id="email">{{email}}</a>
-        <button type="button" class="copy" hidden>Copy email</button>
-        <span class="status" role="status"></span>
+        <h2 id="contact-heading"><img src="/assets/envelope.svg" alt="" width="79" height="74">Get in touch</h2>
+        <a class="action" href="https://www.instagram.com/komscreations/" rel="me noreferrer">Instagram @komscreations <span aria-hidden="true">↗</span></a>
       </div>
+      <form id="inquiry" method="post" action="/api/contact">
+        <label for="topic">I’m interested in</label>
+        <select id="topic" name="topic">
+          <option value="general">General inquiry</option>
+          <option value="availability">Availability</option>
+          <option value="group">Group classes &amp; art clubs</option>
+          <option value="lesson">Private lessons</option>
+          <option value="portfolio">Artwork &amp; portfolio</option>
+        </select>
+        <label for="email">Your email</label>
+        <input id="email" name="email" type="email" autocomplete="email" maxlength="254" required>
+        <label hidden>Website<input name="website" tabindex="-1" autocomplete="off"></label>
+        <label for="message">Message</label>
+        <textarea id="message" name="message" rows="4" maxlength="2000" required aria-describedby="prompt"></textarea>
+        <p id="prompt"></p>
+        <button class="primary" id="compose" type="submit">Send message <span aria-hidden="true">→</span></button>
+        <p class="status" role="status"></p>
+      </form>
     </section>
   </main>
   <footer class="wrap mast">
@@ -97,23 +113,6 @@
       <a class="outline" href="#contact">Get in touch <span aria-hidden="true">↗</span></a>
     </nav>
   </footer>
-  <dialog id="inquiry" aria-labelledby="inquiry-title">
-    <button type="button" class="close" aria-label="Close">×</button>
-    <h2 id="inquiry-title">Get in touch</h2>
-    <p class="route">{{contactText}}</p>
-    <label for="topic">I’m interested in</label>
-    <select id="topic">
-      <option value="availability">Availability</option>
-      <option value="group">Group classes &amp; art clubs</option>
-      <option value="lesson">Private lessons</option>
-      <option value="portfolio">Artwork &amp; portfolio</option>
-    </select>
-    <label for="message">Message <small>(optional)</small></label>
-    <textarea id="message" rows="4" maxlength="450" aria-describedby="prompt"></textarea>
-    <p id="prompt"></p>
-    <a class="primary" id="compose" href="{{availability}}">Open email draft <span aria-hidden="true">↗</span></a>
-    <p class="recipient">{{email}}</p>
-  </dialog>
   <dialog id="viewer" aria-label="Artwork viewer">
     <button type="button" class="close" aria-label="Close">×</button>
     <figure><img alt=""><figcaption aria-live="polite"></figcaption></figure>

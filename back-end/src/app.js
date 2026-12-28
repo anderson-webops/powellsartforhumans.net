@@ -4,17 +4,17 @@ import { join, resolve } from "node:path";
 import express from "express";
 import { createAuth } from "./auth.js";
 import { GalleryError, Library, maxBytes, prepareUpload } from "./library.js";
+import { contactHandler } from "./contact.js";
 import { renderHome } from "./page.js";
 
 const proxyAddresses = new BlockList();
 proxyAddresses.addSubnet("127.0.0.0", 8, "ipv4");
 proxyAddresses.addAddress("::1", "ipv6");
 
-export function createApp({ origin, hash, directory, development = false }) {
+export function createApp({ origin, hash, directory, sendContact, development = false }) {
   const dist = resolve(import.meta.dirname, "../../front-end/dist");
   const read = file => readFileSync(join(dist, file), "utf8");
   const home = read("index.html");
-  const contact = JSON.parse(readFileSync(join(import.meta.dirname, "site.json"), "utf8"));
   const release = JSON.parse(read("deployment.json"));
   const admin = read("admin/index.html");
   const missing = read("404.html");
@@ -22,7 +22,7 @@ export function createApp({ origin, hash, directory, development = false }) {
   if (development ? expected.protocol !== "http:" || expected.hostname !== "127.0.0.1" :
     origin !== "https://powellsartforhumans.net") throw new Error("Invalid website origin.");
   const auth = createAuth({ hash, origin, development });
-  renderHome(home, contact, []);
+  renderHome(home, []);
   const library = new Library(directory, !development);
   const app = express();
   app.disable("x-powered-by");
@@ -56,7 +56,7 @@ export function createApp({ origin, hash, directory, development = false }) {
     try { ok = library.ready(); } catch { /* Storage cannot serve the gallery. */ }
     res.status(ok ? 200 : 503).json({ ...release, ok });
   });
-  app.get(["/", "/index.html"], (req, res) => res.send(renderHome(home, contact, library.list(), req.query)));
+  app.get(["/", "/index.html"], (req, res) => res.send(renderHome(home, library.list(), req.query)));
   app.get(["/admin", "/admin/index.html"], (_req, res) => res.send(admin));
   app.use("/assets", express.static(join(dist, "assets"), {
     index: false, redirect: false, dotfiles: "deny",
@@ -74,6 +74,9 @@ export function createApp({ origin, hash, directory, development = false }) {
     };
   }
   app.get("/media/:id/:size", media(false));
+
+  app.post("/api/contact", express.urlencoded({ extended: false, limit: "32kb", parameterLimit: 8, inflate: false }),
+    contactHandler({ origin, development, sendContact }));
 
   const api = express.Router({ caseSensitive: true });
   const json = express.json({ limit: "8kb", inflate: false });
@@ -107,6 +110,7 @@ export function createApp({ origin, hash, directory, development = false }) {
   app.use((error, req, res, next) => {
     if (res.headersSent) return next(error);
     if (error instanceof GalleryError) return res.status(error.status).json({ error: error.message });
+    if (req.path === "/api/contact" && [400, 413, 415].includes(error.status)) return res.status(error.status).json({ message: "Check your message length and format." });
     if (error.status === 413) return res.status(413).json({ error: "Choose an image up to 16 MB." });
     if ([400, 404, 415].includes(error.status)) return res.status(error.status).json({ error: "Check the request format." });
     console.error("Gallery service unavailable", error.code ?? "unexpected error");

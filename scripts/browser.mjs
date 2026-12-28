@@ -15,7 +15,11 @@ const samples = [];
 const problems = [];
 const password = randomBytes(24).toString("base64url");
 const built = await fixtureFiles();
-const { app, library } = built.createApp({ origin, hash: await passwordHash(password), directory: built.directory });
+const inquiries = [];
+const { app, library } = built.createApp({ origin, sendContact: async data => {
+  if (data.message === "Temporary failure") throw new Error("Offline");
+  inquiries.push(data);
+}, hash: await passwordHash(password), directory: built.directory });
 const server = await new Promise(resolve => {
   const listener = app.listen(0, "127.0.0.1", () => resolve(listener));
 });
@@ -117,13 +121,17 @@ try {
   assert.equal(await page.locator("#topic").inputValue(), "group");
   const question = "A class for 8? Drawing & painting, please.";
   await page.locator("#message").fill(question);
-  const email = new URL(await page.locator("#compose").getAttribute("href"));
-  assert.match(email.searchParams.get("subject"), /Group classes/);
-  assert.ok(email.searchParams.get("body").endsWith(question));
-  assert.equal(email.pathname, await page.locator("#email").textContent());
-  await check(page, "inquiry-dialog", 390);
-  await page.keyboard.press("Escape");
-  assert.equal(await page.locator(":focus").getAttribute("data-topic"), "group");
+  await page.locator("#email").fill("visitor@example.org");
+  await check(page, "contact", 390);
+  await page.locator("#compose").click();
+  await page.getByText("Your message was sent to Kom.").waitFor({ timeout: 4000 });
+  assert.deepEqual(inquiries, [{ topic: "group", message: question, email: "visitor@example.org" }]);
+  assert.equal(await page.locator("#message").inputValue(), "");
+  await page.locator("#email").fill("visitor@example.org");
+  await page.locator("#message").fill("Temporary failure");
+  await page.locator("#compose").click();
+  await page.getByText(/Couldn’t send/).waitFor({ timeout: 4000 });
+  assert.equal(await page.locator("#message").inputValue(), "Temporary failure");
   assert.equal(samples.length, 1);
   const first = samples[0];
   assert.deepEqual(first.body, { type: "event", payload: { hostname: "powellsartforhumans.net", url: "/",
@@ -214,7 +222,14 @@ try {
   const reader = await noScript.newPage();
   await reader.goto(origin);
   assert.equal(await reader.locator("#artwork .gallery a").count(), 1);
-  assert.match(await reader.locator('[data-topic="lesson"]').getAttribute("href"), /^mailto:/);
+  await reader.locator('[data-topic="lesson"]').click();
+  await reader.locator("#email").fill("reader@example.org");
+  await reader.locator("#message").fill("Without JavaScript");
+  const [nativeResponse] = await Promise.all([reader.waitForResponse(response =>
+    response.url().endsWith("/api/contact")), reader.locator("#compose").click()]);
+  assert.equal(nativeResponse.status(), 200);
+  await reader.getByText("Your message was sent to Kom.").waitFor({ timeout: 4000 });
+  assert.equal(inquiries[1].message, "Without JavaScript");
   await noScript.close();
   for (const key of ["doNotTrack", "globalPrivacyControl"]) {
     const tab = await context.newPage();

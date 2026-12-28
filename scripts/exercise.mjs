@@ -24,6 +24,9 @@ await once(socket, "close");
 const child = spawn(process.execPath, [entry], {
   stdio: ["ignore", "pipe", "pipe"],
   env: {
+    CONTACT_TO_EMAIL: "artist@example.org", CONTACT_FROM_EMAIL: "site@example.org",
+    CONTACT_SMTP_HOST: "smtp.invalid", CONTACT_SMTP_PORT: "465",
+    CONTACT_SMTP_USER: "fixture", CONTACT_SMTP_PASS: randomBytes(16).toString("hex"),
     NODE_ENV: "production", PORT: String(port),
     GALLERY_PASSWORD_HASH: "scrypt-v1." + salt + "." + key.toString("base64url"),
     GALLERY_DATA_DIR: directory
@@ -86,6 +89,7 @@ try {
     await call("/api/admin/works", 401);
     const home = (await call("/", 200)).text;
     assert.match(home, /Orem Rehab/);
+    assert.ok(home.includes("/api/contact") && home.includes("@komscreations"));
     for (let attempt = 0; attempt < 8; attempt++) {
       await call("/api/admin/login", 401, "POST", { password: "wrong" }, {
         "X-Forwarded-For": "198.51.100." + (attempt + 1) + ", 192.0.2.10"

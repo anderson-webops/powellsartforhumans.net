@@ -1,7 +1,7 @@
 const inquiry = document.querySelector("#inquiry");
 const topic = document.querySelector("#topic");
-const message = document.querySelector("#message");
-const draft = document.querySelector("#compose");
+const status = inquiry.querySelector(".status");
+const submit = document.querySelector("#compose");
 const viewer = document.querySelector("#viewer");
 const suggestions = {
   availability: "What are you hoping to do, and when?",
@@ -10,35 +10,46 @@ const suggestions = {
   portfolio: "Is there a particular type of work you’d like to see?"
 };
 
-function updateDraft() {
-  const link = document.querySelector('[data-topic="' + topic.value + '"]');
-  const text = message.value.trim();
-  const body = ["Hi Kom,", text || suggestionsForEmail[topic.value]].join("\r\n\r\n");
-  document.querySelector("#prompt").textContent = suggestions[topic.value];
-  draft.href = link.href + "&body=" + encodeURIComponent(body);
+function updatePrompt() {
+  document.querySelector("#prompt").textContent = suggestions[topic.value] || "";
 }
 
-const suggestionsForEmail = {
-  availability: "I’d like to ask about your availability.",
-  group: "I’m interested in an art class or club for my group.",
-  lesson: "I’d like to ask about private art lessons.",
-  portfolio: "Could you share a few examples of your artwork?"
-};
-
-if (typeof inquiry.showModal === "function") {
-  for (const link of document.querySelectorAll("[data-topic]")) {
-    link.addEventListener("click", event => {
-      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-      event.preventDefault();
-      topic.value = link.dataset.topic;
-      updateDraft();
-      inquiry.showModal();
-      topic.focus();
+for (const link of document.querySelectorAll("[data-topic]")) {
+  link.addEventListener("click", event => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    topic.value = link.dataset.topic;
+    updatePrompt();
+    topic.focus({ preventScroll: true });
+  });
+}
+topic.addEventListener("change", updatePrompt);
+inquiry.addEventListener("input", () => { status.textContent = ""; });
+inquiry.addEventListener("submit", async event => {
+  event.preventDefault();
+  if (submit.disabled) return;
+  const body = new URLSearchParams(new FormData(inquiry));
+  const controls = Array.from(inquiry.elements);
+  for (const field of controls) field.disabled = true;
+  status.textContent = "Sending…";
+  try {
+    const response = await fetch(inquiry.action, {
+      method: "POST", credentials: "omit", headers: { Accept: "application/json" }, body
     });
+    const result = await response.json();
+    if (!result.message) throw new Error();
+    status.textContent = result.message;
+    if (response.ok) {
+      inquiry.reset();
+      updatePrompt();
+    }
+  } catch {
+    status.textContent = "Couldn’t confirm delivery. Please try again later or contact @komscreations on Instagram.";
+  } finally {
+    for (const field of controls) field.disabled = false;
   }
-  topic.addEventListener("change", updateDraft);
-  message.addEventListener("input", updateDraft);
+});
 
+if (typeof viewer.showModal === "function") {
   let entries = [];
   let current = 0;
   function display(index) {
@@ -67,7 +78,7 @@ if (typeof inquiry.showModal === "function") {
     });
   }
 
-  for (const dialog of [viewer, inquiry]) {
+  for (const dialog of [viewer]) {
     dialog.querySelector(".close").addEventListener("click", () => dialog.close());
     dialog.addEventListener("click", event => {
       if (event.target !== dialog) return;
@@ -78,23 +89,7 @@ if (typeof inquiry.showModal === "function") {
   }
 }
 
-const copy = document.querySelector(".copy");
-if (navigator.clipboard?.writeText) {
-  copy.hidden = false;
-  copy.addEventListener("click", async () => {
-    const address = document.querySelector("#email");
-    const status = document.querySelector(".status");
-    try {
-      await navigator.clipboard.writeText(address.textContent);
-      status.textContent = "Email address copied.";
-    } catch {
-      window.getSelection()?.selectAllChildren(address);
-      status.textContent = "Use your device’s Copy command on the selected address.";
-    }
-  });
-}
-
-// Count only the canonical public page. Keep fragments, search terms and messages on this device.
+// Count only the canonical public page. Exclude fragments, search terms and messages from analytics.
 if (location.origin === "https://powellsartforhumans.net" && location.pathname === "/" &&
     navigator.doNotTrack !== "1" && !navigator.globalPrivacyControl) {
   fetch("https://analytics.powellsartforhumans.net/api/send", {

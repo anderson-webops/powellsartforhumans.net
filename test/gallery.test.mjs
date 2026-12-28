@@ -9,6 +9,7 @@ import sharp from "sharp";
 import { createApp } from "../back-end/dist/app.js";
 import { passwordHash } from "../back-end/dist/auth.js";
 import { Library } from "../back-end/dist/library.js";
+import { contactMailer } from "../back-end/dist/contact.js";
 import { renderHome } from "../back-end/dist/page.js";
 
 const origin = "https://powellsartforhumans.net";
@@ -26,7 +27,7 @@ function postImage(photo = picture, type = "image/jpeg", fields = details) {
   return form;
 }
 
-async function fixture(t, development = false) {
+async function fixture(t, development = false, sendContact) {
   const built = await fixtureFiles();
   const { directory } = built;
   t.after(built.dispose);
@@ -36,7 +37,7 @@ async function fixture(t, development = false) {
   let server;
   let library;
   async function start() {
-    const created = built.createApp({ directory, origin: websiteOrigin, hash, development });
+    const created = built.createApp({ directory, origin: websiteOrigin, hash, development, sendContact });
     library = created.library;
     await new Promise(done => { server = created.app.listen(0, "127.0.0.1", done); });
     endpoint = "http://127.0.0.1:" + server.address().port;
@@ -56,7 +57,10 @@ async function fixture(t, development = false) {
     // Model the trusted proxy appending the connecting client after caller-supplied values.
     if (client) all["X-Forwarded-For"] = [headers["X-Forwarded-For"], client].filter(Boolean).join(", ");
     let body;
-    if (data instanceof FormData) {
+    if (data instanceof URLSearchParams) {
+      all["Content-Type"] = "application/x-www-form-urlencoded";
+      body = data.toString();
+    } else if (data instanceof FormData) {
       const response = new Response(data);
       all["Content-Type"] = response.headers.get("content-type");
       body = Buffer.from(await response.arrayBuffer());
@@ -99,8 +103,9 @@ test("public routing, source separation and contact without approved images", as
   const home = await app.call("/");
   assert.equal(home.status, 200);
   assert.match(home.text, /I led the art club at Orem Rehab/);
-  assert.match(home.text, /Jacob Anderson will forward/);
-  assert.match(home.text, /mailto:jacob@jacobdanderson\.net/);
+  assert.ok(home.text.includes("https://www.instagram.com/komscreations/"));
+  assert.ok(home.text.includes('action="/api/contact"'));
+  assert.doesNotMatch(home.text, /mailto:|will forward/);
   assert.doesNotMatch(home.text, /\/media\/|\{\{|class="gallery"/);
   assert.match(home.headers["content-security-policy"], /frame-ancestors 'none'/);
   assert.equal((await app.call("/admin/")).headers["x-robots-tag"], "noindex, nofollow");
@@ -301,11 +306,53 @@ test("production storage and authentication must be explicitly provisioned", () 
 });
 
 test("collection pages remain independent, bounded and reachable", () => {
-  const contact = { email: "artist@example.org", relay: "" };
   const items = Array.from({ length: 20 }, (_, id) => ({ ...details, id, title: "Title " + id, collection: id < 13 ? "art" : "club" }));
-  const html = renderHome("{{contactText}}{{artGallery}}{{clubGallery}}", contact, items, { artwork: "3", orem: "1" });
+  const html = renderHome("{{artGallery}}{{clubGallery}}", items, { artwork: "3", orem: "1" });
   assert.match(html, /Title 12·|Title 12 ·/);
   assert.match(html, /artwork=3&amp;orem=2#orem/);
   assert.match(html, /artwork=2#artwork/);
   assert.doesNotMatch(html, /Title 11|Title 19|Jacob/);
+});
+
+const smtp = {
+  CONTACT_FROM_EMAIL: "website@example.org", CONTACT_TO_EMAIL: "private@example.org",
+  CONTACT_SMTP_HOST: "smtp.example.org", CONTACT_SMTP_PORT: "587",
+  CONTACT_SMTP_USER: "fixture", CONTACT_SMTP_PASS: randomBytes(16).toString("hex")
+};
+const fields = { topic: "lesson", email: "visitor+art@example.org", message: "Watercolor & ink?", website: "" };
+
+test("contact delivery fixes the recipient and sender and isolates reply addresses", async t => {
+  const sent = [];
+  const send = contactMailer(smtp, options => {
+    assert.ok(options.requireTLS && !options.secure && options.disableFileAccess && options.disableUrlAccess);
+    return { sendMail: async mail => { sent.push(mail); return { accepted: [mail.to] }; } };
+  });
+  const app = await fixture(t, false, send);
+  const submit = (changes = {}, options = {}) => app.call("/api/contact", {
+    method: "POST", data: new URLSearchParams({ ...fields, ...changes }), ...options
+  });
+  for (const change of [{ email: "a@example.org\r\nBcc:b@example.org" }, { email: "x@y.org,z@y.org" },
+    { topic: "constructor" }, { to: "x@example.org" }, { website: "spam" }, { message: " " }, { message: "a".repeat(2001) }]) {
+    assert.equal((await submit(change)).status, 400);
+  }
+  assert.equal((await submit({}, { headers: { Origin: "https://other.example" } })).status, 403);
+  assert.equal((await submit({}, { headers: { Origin: "null" } })).status, 403);
+  assert.equal((await submit({}, { client: "" })).status, 503);
+  assert.equal(sent.length, 0);
+  for (let i = 0; i < 3; i++) assert.equal((await submit()).status, 200);
+  assert.equal((await submit()).status, 429);
+  assert.equal((await submit({}, { client: "192.0.2.42" })).status, 200);
+  assert.equal(sent.length, 4);
+  assert.deepEqual(sent[0], { from: smtp.CONTACT_FROM_EMAIL, to: smtp.CONTACT_TO_EMAIL,
+    subject: "Powell’s Art for Humans | Private art lessons", replyTo: fields.email, text: fields.message });
+  assert.ok(!(await app.call("/")).text.includes(smtp.CONTACT_TO_EMAIL));
+});
+
+test("invalid configuration and unaccepted mail fail privately", async t => {
+  assert.throws(() => contactMailer({ ...smtp, CONTACT_SMTP_PORT: "25" }));
+  assert.throws(() => contactMailer({ ...smtp, CONTACT_TO_EMAIL: "" }));
+  const app = await fixture(t, false, contactMailer(smtp, () => ({ sendMail: async () => ({ accepted: [] }) })));
+  const res = await app.call("/api/contact", { method: "POST", data: new URLSearchParams(fields) });
+  assert.equal(res.status, 503);
+  assert.ok(!res.text.includes(smtp.CONTACT_TO_EMAIL));
 });

@@ -24,15 +24,13 @@ const output = "front-end/dist";
 const backend = "back-end/dist";
 const { version } = JSON.parse(await read("package.json"));
 const commit = sourceCommit();
-const contact = JSON.parse(await read("front-end/src/content/site.json"));
-const page = renderHome(await read(join(output, "index.html")), contact, []);
-if (!page.includes("mailto:" + contact.email) || page.includes("{{")) throw new Error("Invalid home page");
+const page = renderHome(await read(join(output, "index.html")), []);
+if (!page.includes('/api/contact') || page.includes("{{")) throw new Error("Invalid home page");
 await rm(backend, { force: true, recursive: true });
 await mkdir(backend, { recursive: true });
-for (const file of ["app.js", "auth.js", "library.js", "page.js", "server.js"]) {
+for (const file of ["app.js", "auth.js", "contact.js", "library.js", "page.js", "server.js"]) {
   await copyFile(join("back-end/src", file), join(backend, file));
 }
-await copyFile("front-end/src/content/site.json", join(backend, "site.json"));
 const files = {
   "deployment.json": JSON.stringify({ application: domain, commit, version }),
   "release.json": JSON.stringify({ version, commit }),

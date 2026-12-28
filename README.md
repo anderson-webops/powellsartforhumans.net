@@ -34,7 +34,9 @@ The private SQLite database contains metadata and two WebP versions without sour
 
 ## Configuration
 
-The public email and optional relay name are in `front-end/src/content/site.json`. Use an empty relay string for a direct address. Rebuild after changes. Inquiries open the visitor’s mail app. Only the canonical public homepage sends a pageview to the separate Analytics service. It excludes form fields, query strings, fragments, referrers and editor activity, and honors Do Not Track and Global Privacy Control.
+The public contact form sends plain text through authenticated SMTP. Configure a single private recipient in `CONTACT_TO_EMAIL`, a verified sender in `CONTACT_FROM_EMAIL`, and protected `CONTACT_SMTP_HOST`, `CONTACT_SMTP_PORT` (465 for implicit TLS or 587 for required STARTTLS), `CONTACT_SMTP_USER` and `CONTACT_SMTP_PASS`. Production requires these settings. Development leaves delivery disabled. The visitor’s email is the reply address. The app stores no inquiry content. Each verified client has three submissions per 15 minutes, with 40 per hour overall. Confirm relay acceptance and inbox delivery through the protected workflow.
+
+Only the canonical public homepage sends a pageview to the separate Analytics service. It excludes form fields, query strings, fragments, referrers and editor activity, and honors Do Not Track and Global Privacy Control.
 
 Production uses one loopback Node service. Its environment supplies `PORT`, `NODE_ENV=production`, `GALLERY_PASSWORD_HASH` and `GALLERY_DATA_DIR`. Keep state outside the release tree in an owner-only directory. Serve every path through the application, including the dynamic home page and the media routes. The runtime contract is in [deploy/runtime-artifact.json](deploy/runtime-artifact.json).
 

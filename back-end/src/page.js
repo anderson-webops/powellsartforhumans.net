@@ -1,11 +1,3 @@
-const subjects = {
-  general: "A question for Kom Powell",
-  availability: "Art class availability",
-  group: "Group classes and art clubs",
-  lesson: "Private art lessons",
-  portfolio: "Portfolio request"
-};
-
 function escape(value) {
   return value.replace(/[&<>"']/g, ch => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
@@ -44,21 +36,12 @@ function gallery(works, club, query) {
       (page < pages ? pageLink(page + 1, "Next →") : "") + "</nav>" : "") + "</div>";
 }
 
-export function renderHome(template, contact, works, query = {}) {
-  const { email, relay } = contact;
-  if (!/^[a-zA-Z0-9._+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(email) || typeof relay !== "string") {
-    throw new Error("Check the public email and relay in site.json");
-  }
+export function renderHome(template, works, query = {}) {
   const values = {
-    email: escape(email),
-    contactText: relay ? escape(relay) + " will forward your email to Kom." : "Email me to ask about availability or share an idea.",
     artGallery: gallery(works, false, query),
     clubGallery: gallery(works, true, query),
     portfolioText: works.some(work => work.collection === "art") ? "Ask about my artwork" : "Request examples of my artwork"
   };
-  for (const [key, subject] of Object.entries(subjects)) {
-    values[key] = "mailto:" + email + "?subject=" + encodeURIComponent("Powell’s Art for Humans — " + subject);
-  }
   return template.replace(/\{\{(\w+)\}\}/g, (_, key) => {
     if (!Object.hasOwn(values, key)) throw new Error("Unknown home field " + key);
     return values[key];
